@@ -58,6 +58,9 @@ jobs:
             yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           fi
 
+      - name: Setup Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Generate and sync Capacitor Android project
         run: |
           if [ ! -d android ]; then
@@ -65,11 +68,34 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Configure Google Maven Central mirror (avoids Maven Central 429)
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat <<'EOF' > "$HOME/.gradle/init.d/maven-mirror.gradle"
+          def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2"
+          def rewriteRepo = { repo ->
+            if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+              def u = repo.url.toString()
+              if (u.startsWith("https://repo.maven.apache.org/maven2") || u.startsWith("https://repo1.maven.org/maven2")) {
+                repo.setUrl(mirrorUrl)
+              }
+            }
+          }
+          gradle.settingsEvaluated { settings ->
+            settings.pluginManagement.repositories.all(rewriteRepo)
+            settings.dependencyResolutionManagement.repositories.all(rewriteRepo)
+          }
+          gradle.allprojects { proj ->
+            proj.buildscript.repositories.all(rewriteRepo)
+            proj.repositories.all(rewriteRepo)
+          }
+          EOF
+
       - name: Build Android Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --max-workers=2
           cp app/build/outputs/apk/debug/app-debug.apk ../Helios-Orrery-debug.apk
 
       - name: Upload Debug APK artifact
