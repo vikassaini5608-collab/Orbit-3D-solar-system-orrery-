@@ -91,10 +91,12 @@ jobs:
             gh release upload "$RELEASE_TAG" "Helios-Orrery-debug.apk" --clobber
             gh release edit "$RELEASE_TAG" \
               --title "Helios Orrery Debug APK (${RELEASE_TAG})" \
+              --prerelease=false \
+              --latest \
               --notes "$(printf '%b' "$NOTES")"
           else
             gh release create "$RELEASE_TAG" "Helios-Orrery-debug.apk" \
               --title "Helios Orrery Debug APK (${RELEASE_TAG})" \
-              --prerelease \
+              --latest \
               --notes "$(printf '%b' "$NOTES")"
           fi
