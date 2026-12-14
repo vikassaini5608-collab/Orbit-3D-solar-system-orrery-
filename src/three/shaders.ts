@@ -261,3 +261,49 @@ export function createHabitableZoneMaterial(): THREE.ShaderMaterial {
     side: THREE.DoubleSide,
   });
 }
+
+/**
+ * Luminous directional orbital history trail shader using per-vertex `aProgress`
+ * (0.0 at oldest tail -> 1.0 at planet head) and configurable exponential fade decay.
+ */
+export function createOrbitalTrailMaterial(
+  colorHex: string,
+  fadePower = 1.75,
+  opacity = 0.88,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uFadePower: { value: fadePower },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aProgress;
+      varying float vProgress;
+
+      void main() {
+        vProgress = aProgress;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uFadePower;
+      uniform float uOpacity;
+      varying float vProgress;
+
+      void main() {
+        float p = clamp(vProgress, 0.0, 1.0);
+        float tailSoft = smoothstep(0.0, 0.1, p);
+        float fade = pow(p, uFadePower) * tailSoft;
+        vec3 leadTint = mix(uColor, vec3(1.0, 0.97, 0.9), pow(p, 4.5) * 0.48);
+        vec3 col = leadTint * (1.15 + p * 0.45);
+        gl_FragColor = vec4(col, fade * uOpacity);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+

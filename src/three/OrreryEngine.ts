@@ -23,9 +23,15 @@ import {
   createPlanetTextures,
 } from './proceduralTextures';
 import {
+  DEFAULT_TRAIL_SETTINGS,
+  computeTrailFadeExponent,
+  computeTrailSampleTimes,
+} from '../physics/trails';
+import {
   createAtmosphericGlowMaterial,
   createFresnelHaloMaterial,
   createHabitableZoneMaterial,
+  createOrbitalTrailMaterial,
   createStarPhotosphereMaterial,
 } from './shaders';
 
@@ -53,6 +59,9 @@ export interface EngineDisplayOptions {
   showLabels: boolean;
   wideScale: boolean;
   bloomEnabled: boolean;
+  showTrails: boolean;
+  trailLengthDeg: number;
+  trailFadeDurationSec: number;
 }
 
 export interface EngineCallbacks {
@@ -60,6 +69,8 @@ export interface EngineCallbacks {
   onTelemetryTick: (snapshot: EngineTelemetrySnapshot) => void;
   onWebGLContextLost?: () => void;
 }
+
+const TRAIL_SEGMENTS = 64;
 
 interface PlanetRuntime {
   spec: PlanetSpec;
@@ -72,6 +83,10 @@ interface PlanetRuntime {
   reticleMaterial: THREE.MeshStandardMaterial;
   orbitLine: THREE.LineLoop;
   orbitMaterial: THREE.LineBasicMaterial;
+  trailLine: THREE.Line;
+  trailMaterial: THREE.ShaderMaterial;
+  trailPositionAttr: THREE.BufferAttribute;
+  trailPositions: Float32Array;
   rayProxy: THREE.Mesh;
   moons: Array<{
     pivot: THREE.Group;
@@ -179,6 +194,9 @@ export class OrreryEngine {
     showLabels: true,
     wideScale: false,
     bloomEnabled: true,
+    showTrails: DEFAULT_TRAIL_SETTINGS.enabled,
+    trailLengthDeg: DEFAULT_TRAIL_SETTINGS.lengthDeg,
+    trailFadeDurationSec: DEFAULT_TRAIL_SETTINGS.fadeDurationSec,
   };
 
   private focusedBodyId: string | null = null;
@@ -569,11 +587,12 @@ export class OrreryEngine {
     // --- 2. Habitable Zone Band ---
     this.buildHabitableZoneMesh(scale);
 
-    // --- 3. Composite Planets & Keplerian Orbit Paths ---
+    // --- 3. Composite Planets, Keplerian Orbit Paths & Orbital History Trails ---
     for (const pSpec of system.planets) {
       const runtime = this.createPlanetRuntime(pSpec, scale, maxAniso);
       this.planets.push(runtime);
       this.systemGroup.add(runtime.orbitLine);
+      this.systemGroup.add(runtime.trailLine);
       this.systemGroup.add(runtime.rootGroup);
       this.raycastTargets.push(runtime.rayProxy);
     }
@@ -840,6 +859,28 @@ export class OrreryEngine {
     const orbitLine = new THREE.LineLoop(orbitGeo, orbitMaterial);
     orbitLine.visible = this.displayOptions.showOrbits;
 
+    // Directional fading Orbital History Trail (pre-allocated Float32Array, zero GC per frame)
+    const trailVertexCount = TRAIL_SEGMENTS + 1;
+    const trailPositions = new Float32Array(trailVertexCount * 3);
+    const trailProgress = new Float32Array(trailVertexCount);
+    for (let i = 0; i < trailVertexCount; i++) {
+      trailProgress[i] = i / TRAIL_SEGMENTS;
+    }
+    const trailGeo = new THREE.BufferGeometry();
+    const trailPositionAttr = new THREE.BufferAttribute(trailPositions, 3);
+    trailPositionAttr.setUsage(THREE.DynamicDrawUsage);
+    trailGeo.setAttribute('position', trailPositionAttr);
+    trailGeo.setAttribute('aProgress', new THREE.BufferAttribute(trailProgress, 1));
+    const trailMaterial = createOrbitalTrailMaterial(
+      spec.accentColor,
+      computeTrailFadeExponent(this.displayOptions.trailFadeDurationSec),
+      0.9,
+    );
+    const trailLine = new THREE.Line(trailGeo, trailMaterial);
+    trailLine.frustumCulled = false;
+    trailLine.renderOrder = 2;
+    trailLine.visible = this.displayOptions.showTrails;
+
     const initialState = computeOrbitalState(
       spec.elements,
       this.simDays,
@@ -858,6 +899,10 @@ export class OrreryEngine {
       reticleMaterial,
       orbitLine,
       orbitMaterial,
+      trailLine,
+      trailMaterial,
+      trailPositionAttr,
+      trailPositions,
       rayProxy,
       moons,
       lastState: initialState,
@@ -983,21 +1028,61 @@ export class OrreryEngine {
         m.pivot.rotation.y = -angle;
       }
 
-      // Highlight focused or hovered orbit, reticle & polar axis pin
+      // Highlight focused or hovered orbit, history trail, reticle & polar axis pin
       const isFocused = this.focusedBodyId === p.spec.id;
       const isHovered = this.hoveredBodyId === p.spec.id;
+      const trailsOn = this.displayOptions.showTrails;
       p.reticleGroup.visible = isFocused || isHovered;
       p.axisPin.visible = isFocused || isHovered;
       if (isFocused) {
-        p.orbitMaterial.opacity = 0.92;
+        p.orbitMaterial.opacity = trailsOn ? 0.56 : 0.92;
         p.reticleMaterial.opacity = 0.82;
         p.reticleMaterial.emissiveIntensity = 0.6;
       } else if (isHovered) {
-        p.orbitMaterial.opacity = 0.68;
+        p.orbitMaterial.opacity = trailsOn ? 0.48 : 0.68;
         p.reticleMaterial.opacity = 0.52;
         p.reticleMaterial.emissiveIntensity = 0.4;
       } else {
-        p.orbitMaterial.opacity = this.focusedBodyId ? 0.18 : 0.34;
+        p.orbitMaterial.opacity = this.focusedBodyId
+          ? trailsOn
+            ? 0.13
+            : 0.18
+          : trailsOn
+            ? 0.2
+            : 0.34;
+      }
+
+      // Update analytical Keplerian orbital history wake behind the planet's motion
+      if (trailsOn) {
+        const dirSign: 1 | -1 = this.daysPerSec < 0 ? -1 : 1;
+        const sampleTimes = computeTrailSampleTimes(
+          this.simDays,
+          p.spec.elements.orbitalPeriodDays,
+          this.displayOptions.trailLengthDeg,
+          dirSign,
+          TRAIL_SEGMENTS,
+        );
+        const posArr = p.trailPositions;
+        for (let i = 0; i < sampleTimes.length; i++) {
+          const sample =
+            i === sampleTimes.length - 1
+              ? state
+              : computeOrbitalState(p.spec.elements, sampleTimes[i], starMass, scale);
+          posArr[i * 3] = sample.scenePos.x;
+          posArr[i * 3 + 1] = sample.scenePos.y;
+          posArr[i * 3 + 2] = sample.scenePos.z;
+        }
+        p.trailPositionAttr.needsUpdate = true;
+        p.trailMaterial.uniforms.uFadePower.value = computeTrailFadeExponent(
+          this.displayOptions.trailFadeDurationSec,
+        );
+        p.trailMaterial.uniforms.uOpacity.value = isFocused
+          ? 0.98
+          : isHovered
+            ? 0.92
+            : this.focusedBodyId
+              ? 0.46
+              : 0.86;
       }
     }
 
@@ -1334,7 +1419,12 @@ export class OrreryEngine {
   }
 
   public setDaysPerSec(daysPerSec: number): void {
+    const prevSign = this.daysPerSec < 0 ? -1 : 1;
+    const nextSign = daysPerSec < 0 ? -1 : 1;
     this.daysPerSec = daysPerSec;
+    if (!this.isPlaying && this.displayOptions.showTrails && prevSign !== nextSign) {
+      this.updateOrbitalPositions(0);
+    }
   }
 
   public setSimDays(days: number): void {
@@ -1353,6 +1443,10 @@ export class OrreryEngine {
 
   public setDisplayOptions(next: Partial<EngineDisplayOptions>): void {
     const scaleChanged = next.wideScale !== undefined && next.wideScale !== this.displayOptions.wideScale;
+    const trailsChanged =
+      next.showTrails !== undefined ||
+      next.trailLengthDeg !== undefined ||
+      next.trailFadeDurationSec !== undefined;
     this.displayOptions = { ...this.displayOptions, ...next };
 
     if (scaleChanged) {
@@ -1367,6 +1461,8 @@ export class OrreryEngine {
         this.buildAsteroidBelt(this.system.belt, scale);
       }
       this.updateOrbitalPositions(0);
+    } else if (trailsChanged) {
+      this.updateOrbitalPositions(0);
     }
 
     this.syncDisplayOptions();
@@ -1375,6 +1471,7 @@ export class OrreryEngine {
   private syncDisplayOptions(): void {
     for (const p of this.planets) {
       p.orbitLine.visible = this.displayOptions.showOrbits;
+      p.trailLine.visible = this.displayOptions.showTrails;
     }
     if (this.habitableZoneMesh) {
       this.habitableZoneMesh.visible = this.displayOptions.showHabitableZone;

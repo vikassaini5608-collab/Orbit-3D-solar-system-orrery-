@@ -1,18 +1,22 @@
+import { useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronDown,
   ChevronUp,
   Compass,
   Eye,
+  Maximize2,
   Orbit,
   Pause,
   Play,
-  RotateCcw,
   Rewind,
+  RotateCcw,
   Scale,
   Sparkles,
+  Spline,
   Sun,
   Table2,
-  Maximize2,
+  X,
 } from 'lucide-react';
 import type { StarSystemSpec } from '../data/systems';
 import {
@@ -21,6 +25,13 @@ import {
   formatTimeScale,
   type HabitableZoneBounds,
 } from '../physics/kepler';
+import {
+  TRAIL_MAX_DEG,
+  TRAIL_MAX_FADE_SEC,
+  TRAIL_MIN_DEG,
+  TRAIL_MIN_FADE_SEC,
+  TRAIL_PRESETS,
+} from '../physics/trails';
 import type { EngineDisplayOptions, LiveBodyTelemetry } from '../three/OrreryEngine';
 import { OrbitalTelemetryCard } from './OrbitalTelemetryCard';
 
@@ -38,6 +49,7 @@ interface ControlDockProps {
   onToggleCollapse: () => void;
   onToggleCatalogTable: () => void;
   onOpenCompare: () => void;
+  onOpenDiscoveryLog: (planetId?: string) => void;
   onFocusBody: (bodyId: string | null) => void;
   onStepBody: (direction: -1 | 1) => void;
   onTogglePlay: () => void;
@@ -76,6 +88,7 @@ export function ControlDock({
   onToggleCollapse,
   onToggleCatalogTable,
   onOpenCompare,
+  onOpenDiscoveryLog,
   onFocusBody,
   onStepBody,
   onTogglePlay,
@@ -84,6 +97,40 @@ export function ControlDock({
   onResetEpoch,
   onChangeDisplay,
 }: ControlDockProps) {
+  const [trailMenuOpen, setTrailMenuOpen] = useState(false);
+  const trailPopoverRef = useRef<HTMLDivElement | null>(null);
+  const trailButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!trailMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        trailPopoverRef.current &&
+        !trailPopoverRef.current.contains(target) &&
+        trailButtonRef.current &&
+        !trailButtonRef.current.contains(target)
+      ) {
+        setTrailMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTrailMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [trailMenuOpen]);
+
+  useEffect(() => {
+    if (isCollapsed) setTrailMenuOpen(false);
+  }, [isCollapsed]);
+
   const minRate = system.speedPresets[0].daysPerSec;
   const maxRate = system.speedPresets[system.speedPresets.length - 1].daysPerSec;
   const direction = daysPerSec < 0 ? -1 : 1;
@@ -92,12 +139,161 @@ export function ControlDock({
 
   const isStarFocused = focusedBodyId === system.star.id;
   const focusedPlanet = system.planets.find((p) => p.id === focusedBodyId);
+  const orbitPct = Math.round((displayOptions.trailLengthDeg / 360) * 100);
 
   return (
     <div
       className="fixed bottom-4 left-1/2 z-20 w-[min(1160px,96vw)] -translate-x-1/2 flex flex-col items-center pointer-events-none"
       data-testid="control-dock"
     >
+      {/* Orbital History Trail Settings Popover (anchored cleanly above the dock) */}
+      {!isCollapsed && trailMenuOpen && (
+        <div
+          ref={trailPopoverRef}
+          role="region"
+          aria-label="Orbital trail settings"
+          data-testid="trail-settings-popover"
+          className="pointer-events-auto self-center sm:self-end mb-2 w-[min(360px,92vw)] rounded-xl bg-[#0B101B] border border-slate-700/80 shadow-2xl p-3.5"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800/90">
+            <div>
+              <div className="text-xs font-semibold text-slate-100">
+                Orbital History Trails
+              </div>
+              <div className="text-[11px] text-slate-400">
+                Customize wake arc length, fade decay, or hide trails
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={displayOptions.showTrails}
+                aria-label="Toggle orbital history trails"
+                onClick={() => onChangeDisplay({ showTrails: !displayOptions.showTrails })}
+                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-500 ${
+                  displayOptions.showTrails
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                    : 'bg-slate-800/90 text-slate-400 border border-slate-700/80 hover:text-slate-200'
+                }`}
+              >
+                {displayOptions.showTrails ? 'Visible' : 'Hidden'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTrailMenuOpen(false)}
+                aria-label="Close trail settings"
+                className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Trail Presets */}
+          <div className="mt-2.5 flex items-center gap-1 flex-wrap">
+            {TRAIL_PRESETS.map((preset) => {
+              const isMatch =
+                displayOptions.showTrails &&
+                Math.abs(displayOptions.trailLengthDeg - preset.lengthDeg) <= 10 &&
+                Math.abs(displayOptions.trailFadeDurationSec - preset.fadeDurationSec) <= 0.4;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() =>
+                    onChangeDisplay({
+                      showTrails: true,
+                      trailLengthDeg: preset.lengthDeg,
+                      trailFadeDurationSec: preset.fadeDurationSec,
+                    })
+                  }
+                  aria-pressed={isMatch}
+                  className={`px-2 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-500 ${
+                    isMatch
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                      : 'text-slate-300 hover:text-white bg-slate-900/90 hover:bg-slate-800 border border-slate-800'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => onChangeDisplay({ showTrails: false })}
+              aria-pressed={!displayOptions.showTrails}
+              className={`px-2 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-500 ${
+                !displayOptions.showTrails
+                  ? 'bg-slate-700 text-slate-100 border border-slate-500/60'
+                  : 'text-slate-400 hover:text-slate-100 bg-slate-900/90 hover:bg-slate-800 border border-slate-800'
+              }`}
+            >
+              Hide
+            </button>
+          </div>
+
+          {/* Sliders */}
+          <div
+            className={`mt-3 space-y-3 transition-opacity ${
+              displayOptions.showTrails ? 'opacity-100' : 'opacity-50'
+            }`}
+          >
+            <div>
+              <div className="flex items-baseline justify-between text-[11px] mb-1">
+                <label htmlFor="trail-length-slider" className="font-medium text-slate-300">
+                  Trail Length
+                </label>
+                <span className="font-mono tabular-nums text-cyan-300">
+                  {displayOptions.trailLengthDeg}° ({orbitPct}% orbit)
+                </span>
+              </div>
+              <input
+                id="trail-length-slider"
+                type="range"
+                min={TRAIL_MIN_DEG}
+                max={TRAIL_MAX_DEG}
+                step={5}
+                value={displayOptions.trailLengthDeg}
+                onChange={(e) =>
+                  onChangeDisplay({
+                    showTrails: true,
+                    trailLengthDeg: Number(e.target.value),
+                  })
+                }
+                className="orrery-slider w-full"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-baseline justify-between text-[11px] mb-1">
+                <label htmlFor="trail-fade-slider" className="font-medium text-slate-300">
+                  Fade Duration
+                </label>
+                <span className="font-mono tabular-nums text-amber-300">
+                  {displayOptions.trailFadeDurationSec.toFixed(1)} s
+                </span>
+              </div>
+              <input
+                id="trail-fade-slider"
+                type="range"
+                min={TRAIL_MIN_FADE_SEC}
+                max={TRAIL_MAX_FADE_SEC}
+                step={0.5}
+                value={displayOptions.trailFadeDurationSec}
+                onChange={(e) =>
+                  onChangeDisplay({
+                    showTrails: true,
+                    trailFadeDurationSec: Number(e.target.value),
+                  })
+                }
+                className="orrery-slider w-full"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Collapse / Expand Drawer Handle */}
       <button
         type="button"
@@ -124,23 +320,33 @@ export function ControlDock({
           {/* Expandable Orbital Catalog Comparison Table */}
           {showCatalogTable && (
             <div
-              className="border-b border-slate-800/90 max-h-52 overflow-y-auto px-4 py-3"
+              className="border-b border-slate-800/90 max-h-56 overflow-y-auto px-4 py-3"
               aria-label="System orbital telemetry table"
             >
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <div className="text-xs font-semibold text-slate-200">
                   {system.name} Orbital Catalog
                   <span className="ml-2 font-normal text-slate-400">
                     {system.constellation}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={onToggleCatalogTable}
-                  className="text-xs text-slate-400 hover:text-slate-100 px-2 py-0.5 rounded transition-colors"
-                >
-                  Close
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenDiscoveryLog()}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-amber-300 hover:text-amber-200 px-2 py-0.5 rounded hover:bg-amber-500/10 transition-colors whitespace-nowrap"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Discovery Log & Citations</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleCatalogTable}
+                    className="text-xs text-slate-400 hover:text-slate-100 px-2 py-0.5 rounded transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
@@ -148,9 +354,10 @@ export function ControlDock({
                     <th className="py-1.5 pr-3 font-medium">Body</th>
                     <th className="py-1.5 px-2 font-medium">Semi-Major Axis</th>
                     <th className="py-1.5 px-2 font-medium">Period</th>
-                    <th className="py-1.5 px-2 font-medium">Eccentricity</th>
-                    <th className="py-1.5 px-2 font-medium hidden sm:table-cell">Temp</th>
-                    <th className="py-1.5 pl-2 font-medium">Zone</th>
+                    <th className="py-1.5 px-2 font-medium hidden md:table-cell">Detection Method</th>
+                    <th className="py-1.5 px-2 font-medium hidden sm:table-cell">Year</th>
+                    <th className="py-1.5 px-2 font-medium">Zone</th>
+                    <th className="py-1.5 pl-2 font-medium text-right">Citation</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono tabular-nums divide-y divide-slate-800/50">
@@ -189,14 +396,14 @@ export function ControlDock({
                             ? `${(p.elements.orbitalPeriodDays / 365.25).toFixed(1)} yr`
                             : `${p.elements.orbitalPeriodDays.toFixed(1)} d`}
                         </td>
-                        <td className="py-1.5 px-2 text-slate-400">
-                          {p.elements.eccentricity.toFixed(4)}
+                        <td className="py-1.5 px-2 font-sans text-slate-300 hidden md:table-cell">
+                          {p.discovery.method}
                         </td>
                         <td className="py-1.5 px-2 text-slate-400 hidden sm:table-cell">
-                          {p.equilibriumTempK} K
+                          {p.discovery.year !== null ? p.discovery.year : p.discovery.yearLabel}
                         </td>
                         <td
-                          className={`py-1.5 pl-2 font-sans ${
+                          className={`py-1.5 px-2 font-sans ${
                             zone === 'Inside HZ'
                               ? 'text-cyan-400'
                               : zone === 'Optimistic HZ'
@@ -205,6 +412,16 @@ export function ControlDock({
                           }`}
                         >
                           {zone}
+                        </td>
+                        <td className="py-1.5 pl-2 font-sans text-right">
+                          <button
+                            type="button"
+                            onClick={() => onOpenDiscoveryLog(p.id)}
+                            aria-label={`View discovery citation for ${p.name}`}
+                            className="text-[11px] font-medium text-amber-300 hover:text-amber-200 underline-offset-2 hover:underline whitespace-nowrap"
+                          >
+                            Source
+                          </button>
                         </td>
                       </tr>
                     );
@@ -394,6 +611,25 @@ export function ControlDock({
               >
                 <Orbit className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Orbits</span>
+              </button>
+
+              <button
+                ref={trailButtonRef}
+                type="button"
+                onClick={() => setTrailMenuOpen((prev) => !prev)}
+                aria-expanded={trailMenuOpen}
+                aria-label="Customize orbital history trails"
+                title="Customize orbital history trails"
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-500 ${
+                  trailMenuOpen
+                    ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-500/45'
+                    : displayOptions.showTrails
+                      ? 'bg-slate-800 text-cyan-300 border border-transparent'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Spline className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Trails</span>
               </button>
 
               <button

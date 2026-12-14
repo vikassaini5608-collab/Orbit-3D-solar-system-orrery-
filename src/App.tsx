@@ -9,8 +9,9 @@ import {
 } from './three/OrreryEngine';
 import { TopBar } from './components/TopBar';
 import { ControlDock } from './components/ControlDock';
-import { ExoplanetCompareModal } from './components/ExoplanetCompareModal';
+import { ExoplanetCompareModal, type CompareModalTab } from './components/ExoplanetCompareModal';
 import { COMPARISON_PRESETS } from './physics/comparison';
+import { DEFAULT_TRAIL_SETTINGS } from './physics/trails';
 
 export default function App() {
   const [systemId, setSystemId] = useState<string>(STAR_SYSTEMS[0].id);
@@ -33,10 +34,15 @@ export default function App() {
     showLabels: true,
     wideScale: false,
     bloomEnabled: true,
+    showTrails: DEFAULT_TRAIL_SETTINGS.enabled,
+    trailLengthDeg: DEFAULT_TRAIL_SETTINGS.lengthDeg,
+    trailFadeDurationSec: DEFAULT_TRAIL_SETTINGS.fadeDurationSec,
   });
   const [isHudCollapsed, setIsHudCollapsed] = useState<boolean>(false);
   const [showCatalogTable, setShowCatalogTable] = useState<boolean>(false);
   const [compareModalOpen, setCompareModalOpen] = useState<boolean>(false);
+  const [compareModalTab, setCompareModalTab] = useState<CompareModalTab>('telemetry');
+  const [discoveryFocusPlanetId, setDiscoveryFocusPlanetId] = useState<string | null>(null);
   const [comparePlanetIds, setComparePlanetIds] = useState<string[]>(
     COMPARISON_PRESETS[0].planetIds,
   );
@@ -209,6 +215,19 @@ export default function App() {
     };
   }, []);
 
+  const handleOpenCompare = useCallback(() => {
+    setCompareModalTab('telemetry');
+    setCompareModalOpen(true);
+  }, []);
+
+  const handleOpenDiscoveryLog = useCallback((planetId?: string) => {
+    if (planetId) {
+      setDiscoveryFocusPlanetId(planetId);
+    }
+    setCompareModalTab('discovery');
+    setCompareModalOpen(true);
+  }, []);
+
   return (
     <main
       className="relative w-screen h-screen overflow-hidden bg-[#060910]"
@@ -216,6 +235,9 @@ export default function App() {
       data-focused-body={focusedBodyId ?? 'overview'}
       data-playing={isPlaying ? 'true' : 'false'}
       data-hud-collapsed={isHudCollapsed ? 'true' : 'false'}
+      data-trails-enabled={displayOptions.showTrails ? 'true' : 'false'}
+      data-trail-length={String(displayOptions.trailLengthDeg)}
+      data-trail-fade={displayOptions.trailFadeDurationSec.toFixed(1)}
     >
       {/* Isolated Full-Bleed WebGL Canvas Container */}
       <div ref={canvasMountRef} className="fixed inset-0 z-0" />
@@ -298,7 +320,8 @@ export default function App() {
         showCatalogTable={showCatalogTable}
         onToggleCollapse={() => setIsHudCollapsed((prev) => !prev)}
         onToggleCatalogTable={() => setShowCatalogTable((prev) => !prev)}
-        onOpenCompare={() => setCompareModalOpen(true)}
+        onOpenCompare={handleOpenCompare}
+        onOpenDiscoveryLog={handleOpenDiscoveryLog}
         onFocusBody={handleFocusBody}
         onStepBody={handleStepBody}
         onTogglePlay={handleTogglePlay}
@@ -308,11 +331,14 @@ export default function App() {
         onChangeDisplay={handleChangeDisplay}
       />
 
-      {/* Cross-System Exoplanet Telemetry Comparison Modal */}
+      {/* Cross-System Exoplanet Telemetry Comparison & Discovery Log Modal */}
       <ExoplanetCompareModal
         isOpen={compareModalOpen}
+        activeTab={compareModalTab}
         selectedPlanetIds={comparePlanetIds}
+        initialDiscoveryPlanetId={discoveryFocusPlanetId}
         onClose={() => setCompareModalOpen(false)}
+        onChangeTab={setCompareModalTab}
         onChangeSelectedIds={setComparePlanetIds}
         onFocusCrossSystemPlanet={handleFocusCrossSystemPlanet}
       />

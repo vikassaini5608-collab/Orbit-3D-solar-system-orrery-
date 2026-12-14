@@ -35,6 +35,27 @@ export interface RingSpec {
   cassiniGap?: boolean;
 }
 
+export type DetectionMethod =
+  | 'Transit Photometry'
+  | 'Radial Velocity'
+  | 'Classical Observation'
+  | 'Telescopic Observation'
+  | 'Mathematical Prediction';
+
+export interface DiscoveryRecord {
+  /** Publication or discovery year (null for prehistoric classical worlds) */
+  year: number | null;
+  yearLabel: string;
+  method: DetectionMethod;
+  facility: string;
+  leadAuthors: string;
+  journal: string;
+  title: string;
+  doi?: string;
+  bibcode?: string;
+  notes: string;
+}
+
 export interface PlanetSpec {
   id: string;
   name: string;
@@ -62,6 +83,7 @@ export interface PlanetSpec {
   moons?: MoonSpec[];
   tidallyLocked?: boolean;
   discoveryYear?: string;
+  discovery: DiscoveryRecord;
 }
 
 export interface StarSpec {
@@ -186,6 +208,17 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         sceneRadius: 0.62,
         surfaceType: 'mercury',
         accentColor: '#A8A29E',
+        discovery: {
+          year: null,
+          yearLabel: 'Antiquity',
+          method: 'Classical Observation',
+          facility: 'Babylonian MUL.APIN & Arecibo Radar (1965 spin-orbit)',
+          leadAuthors: 'Babylonian Astronomers; Pettengill & Dyce',
+          journal: 'Nature, 206, 1240 (1965 radar spin confirmation)',
+          title: 'A Radar Determination of the Rotation of the Planet Mercury',
+          doi: '10.1038/2061240a0',
+          notes: 'Tracked since antiquity; 1965 Arecibo Doppler radar proved its 58.65-day 3:2 spin-orbit resonance.',
+        },
       },
       {
         id: 'venus',
@@ -212,6 +245,16 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         atmosphereColor: '#F3C77C',
         atmosphereOpacity: 0.34,
         hasClouds: true,
+        discovery: {
+          year: null,
+          yearLabel: 'Antiquity',
+          method: 'Classical Observation',
+          facility: 'Naked-Eye Ephemerides & Galileo 20× Refractor (1610)',
+          leadAuthors: 'Galileo Galilei',
+          journal: 'Letters on Sunspots (1613) / Ammisaduqa Venus Tablet',
+          title: 'Observations of the Full Phase Cycle of Venus',
+          notes: 'Galileo’s 1610 telescopic discovery of Venusian phases supplied decisive proof of heliocentric orbital motion.',
+        },
       },
       {
         id: 'earth',
@@ -250,6 +293,16 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
             initialAngleRad: 0.8,
           },
         ],
+        discovery: {
+          year: 1543,
+          yearLabel: '1543 (Heliocentric)',
+          method: 'Classical Observation',
+          facility: 'Frombork Observatory (Triquetrum & Armillary Sphere)',
+          leadAuthors: 'Nicolaus Copernicus',
+          journal: 'De revolutionibus orbium coelestium, Nuremberg',
+          title: 'On the Revolutions of the Celestial Spheres',
+          notes: 'Established Earth as a planet orbiting the Sun; serves as the 1.0 R⊕, 1.0 M⊕, and 1.0 AU reference baseline.',
+        },
       },
       {
         id: 'mars',
@@ -275,6 +328,16 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         accentColor: '#E07A5F',
         atmosphereColor: '#D97B59',
         atmosphereOpacity: 0.18,
+        discovery: {
+          year: null,
+          yearLabel: 'Antiquity',
+          method: 'Classical Observation',
+          facility: 'Uraniborg Mural Quadrant (Tycho Brahe) & Kepler (1609)',
+          leadAuthors: 'Johannes Kepler',
+          journal: 'Astronomia Nova (1609), Prague',
+          title: 'New Astronomy, Based upon Causes, or Celestial Physics',
+          notes: 'High-precision Martian parallax data enabled Kepler to derive the first two laws of elliptical planetary motion.',
+        },
       },
       {
         id: 'jupiter',
@@ -306,6 +369,16 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
           { id: 'ganymede', name: 'Ganymede', radiusScene: 0.25, orbitRadiusScene: 5.2, orbitalPeriodDays: 7.15, inclinationDeg: 0.2, color: '#9D9386', initialAngleRad: 3.8 },
           { id: 'callisto', name: 'Callisto', radiusScene: 0.22, orbitRadiusScene: 6.2, orbitalPeriodDays: 16.69, inclinationDeg: 0.19, color: '#78716A', initialAngleRad: 5.2 },
         ],
+        discovery: {
+          year: null,
+          yearLabel: 'Antiquity',
+          method: 'Classical Observation',
+          facility: 'Galileo 20× Refractor (1610 Galilean Moons)',
+          leadAuthors: 'Galileo Galilei',
+          journal: 'Sidereus Nuncius (1610), Venice',
+          title: 'Starry Messenger: Discovery of the Four Medicean Moons',
+          notes: 'Known since antiquity; 1610 telescopic detection of Io, Europa, Ganymede, and Callisto proved not all bodies orbit Earth.',
+        },
       },
       {
         id: 'saturn',
@@ -342,6 +415,16 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         moons: [
           { id: 'titan', name: 'Titan', radiusScene: 0.26, orbitRadiusScene: 6.2, orbitalPeriodDays: 15.95, inclinationDeg: 0.35, color: '#DDA24E', initialAngleRad: 1.2 },
         ],
+        discovery: {
+          year: null,
+          yearLabel: 'Antiquity',
+          method: 'Classical Observation',
+          facility: 'Huygens 50× Aerial Refractor (1655 Rings & Titan)',
+          leadAuthors: 'Christiaan Huygens',
+          journal: 'Systema Saturnium (1659), The Hague',
+          title: 'Systema Saturnium: Resolution of the Planar Ring System & Titan',
+          notes: 'Outermost naked-eye planet; Huygens resolved its thin equatorial ring plane and discovered Titan in 1655.',
+        },
       },
       {
         id: 'uranus',
@@ -374,6 +457,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
           colorOuter: '#618294',
           opacity: 0.42,
         },
+        discoveryYear: '1781',
+        discovery: {
+          year: 1781,
+          yearLabel: '1781',
+          method: 'Telescopic Observation',
+          facility: 'Herschel 6.2-inch Speculum Reflecting Telescope (Bath)',
+          leadAuthors: 'William Herschel',
+          journal: 'Phil. Trans. R. Soc. Lond., 71, 492–501',
+          title: 'Account of a Comet (Subsequently Confirmed as Planet Uranus)',
+          doi: '10.1098/rstl.1781.0056',
+          notes: 'First planet discovered with a telescope, doubling the known outer boundary of the Solar System.',
+        },
       },
       {
         id: 'neptune',
@@ -402,6 +497,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         moons: [
           { id: 'triton', name: 'Triton', radiusScene: 0.2, orbitRadiusScene: 3.2, orbitalPeriodDays: -5.88, inclinationDeg: 23.0, color: '#C5B8B4', initialAngleRad: 4.1 },
         ],
+        discoveryYear: '1846',
+        discovery: {
+          year: 1846,
+          yearLabel: '1846',
+          method: 'Mathematical Prediction',
+          facility: 'Berlin Observatory 9-inch Fraunhofer Refractor',
+          leadAuthors: 'Le Verrier, Adams & Galle',
+          journal: 'Astronomische Nachrichten, 25(4), 49–52',
+          title: 'Discovery of the Trans-Uranian Perturbing Planet within 1° of Prediction',
+          bibcode: '1846AN.....25...49E',
+          notes: 'First planet located via gravitational perturbation math from residuals in Uranus’s orbital ephemeris.',
+        },
       },
     ],
   },
@@ -475,6 +582,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         accentColor: '#F97316',
         tidallyLocked: true,
         discoveryYear: '2016',
+        discovery: {
+          year: 2016,
+          yearLabel: '2016',
+          method: 'Transit Photometry',
+          facility: 'TRAPPIST-South 0.6m Telescope (ESO La Silla)',
+          leadAuthors: 'Gillon et al.',
+          journal: 'Nature, 533, 221–224',
+          title: 'Temperate Earth-sized planets transiting a nearby ultracool dwarf star',
+          doi: '10.1038/nature17448',
+          bibcode: '2016Natur.533..221G',
+          notes: 'Detected via deep 0.7% infrared transits across the Jupiter-sized M8V dwarf; JWST MIRI measured ~503 K dayside brightness.',
+        },
       },
       {
         id: 'trappist-1c',
@@ -502,6 +621,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         atmosphereOpacity: 0.14,
         tidallyLocked: true,
         discoveryYear: '2016',
+        discovery: {
+          year: 2016,
+          yearLabel: '2016',
+          method: 'Transit Photometry',
+          facility: 'TRAPPIST-South 0.6m Telescope (ESO La Silla)',
+          leadAuthors: 'Gillon et al.',
+          journal: 'Nature, 533, 221–224',
+          title: 'Temperate Earth-sized planets transiting a nearby ultracool dwarf star',
+          doi: '10.1038/nature17448',
+          bibcode: '2016Natur.533..221G',
+          notes: 'Second inner world identified in the 2016 photometric campaign; mass constrained via multi-planet transit timing variations (TTVs).',
+        },
       },
       {
         id: 'trappist-1d',
@@ -529,6 +660,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         atmosphereOpacity: 0.24,
         tidallyLocked: true,
         discoveryYear: '2016',
+        discovery: {
+          year: 2016,
+          yearLabel: '2016',
+          method: 'Transit Photometry',
+          facility: 'TRAPPIST-South & Spitzer Space Telescope (IRAC 4.5 μm)',
+          leadAuthors: 'Gillon et al.',
+          journal: 'Nature, 533, 221–224 (refined in Nature 542, 456)',
+          title: 'Temperate Earth-sized planets transiting a nearby ultracool dwarf star',
+          doi: '10.1038/nature17448',
+          bibcode: '2016Natur.533..221G',
+          notes: 'Initial 2016 outer transit signal was later resolved by 20 days of continuous Spitzer photometry into planets d, e, f, and g.',
+        },
       },
       {
         id: 'trappist-1e',
@@ -557,6 +700,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         hasClouds: true,
         tidallyLocked: true,
         discoveryYear: '2017',
+        discovery: {
+          year: 2017,
+          yearLabel: '2017',
+          method: 'Transit Photometry',
+          facility: 'Spitzer Space Telescope / VLT HAWK-I / TRAPPIST',
+          leadAuthors: 'Gillon et al.',
+          journal: 'Nature, 542, 456–460',
+          title: 'Seven temperate terrestrial planets around the nearby ultracool dwarf star TRAPPIST-1',
+          doi: '10.1038/nature21360',
+          bibcode: '2017Natur.542..456G',
+          notes: 'Confirmed during a continuous 500-hour Spitzer stare; TTV dynamical analysis revealed an Earth-like rocky iron core.',
+        },
       },
       {
         id: 'trappist-1f',
@@ -585,6 +740,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         hasClouds: true,
         tidallyLocked: true,
         discoveryYear: '2017',
+        discovery: {
+          year: 2017,
+          yearLabel: '2017',
+          method: 'Transit Photometry',
+          facility: 'Spitzer Space Telescope / VLT HAWK-I / TRAPPIST',
+          leadAuthors: 'Gillon et al.',
+          journal: 'Nature, 542, 456–460',
+          title: 'Seven temperate terrestrial planets around the nearby ultracool dwarf star TRAPPIST-1',
+          doi: '10.1038/nature21360',
+          bibcode: '2017Natur.542..456G',
+          notes: 'Participates in the resonant 3:2 Laplace chain with e and g; lower bulk density suggests significant water-ice mass fraction.',
+        },
       },
       {
         id: 'trappist-1g',
@@ -612,6 +779,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         atmosphereOpacity: 0.28,
         tidallyLocked: true,
         discoveryYear: '2017',
+        discovery: {
+          year: 2017,
+          yearLabel: '2017',
+          method: 'Transit Photometry',
+          facility: 'Spitzer Space Telescope / VLT HAWK-I / TRAPPIST',
+          leadAuthors: 'Gillon et al.',
+          journal: 'Nature, 542, 456–460',
+          title: 'Seven temperate terrestrial planets around the nearby ultracool dwarf star TRAPPIST-1',
+          doi: '10.1038/nature21360',
+          bibcode: '2017Natur.542..456G',
+          notes: 'Largest world in the seven-planet resonant system, verified via multi-band infrared transit photometry and TTV modeling.',
+        },
       },
       {
         id: 'trappist-1h',
@@ -637,6 +816,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         accentColor: '#CBD5E1',
         tidallyLocked: true,
         discoveryYear: '2017',
+        discovery: {
+          year: 2017,
+          yearLabel: '2017',
+          method: 'Transit Photometry',
+          facility: 'Spitzer Space Telescope & Kepler K2 Campaign 12',
+          leadAuthors: 'Gillon et al. (period confirmed by Luger et al.)',
+          journal: 'Nature, 542, 456–460 / Nature Astronomy, 1, 0129',
+          title: 'Seven temperate terrestrial planets around the nearby ultracool dwarf star TRAPPIST-1',
+          doi: '10.1038/nature21360',
+          bibcode: '2017Natur.542..456G',
+          notes: 'Single Spitzer transit detected in 2017; its 18.77-day period was predicted by Laplace resonance math and confirmed by K2.',
+        },
       },
     ],
   },
@@ -710,6 +901,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         accentColor: '#FB923C',
         tidallyLocked: true,
         discoveryYear: '2014',
+        discovery: {
+          year: 2014,
+          yearLabel: '2014',
+          method: 'Transit Photometry',
+          facility: 'Kepler Space Telescope (0.95m Photometer)',
+          leadAuthors: 'Rowe et al. / Quintana et al.',
+          journal: 'Astrophysical Journal, 784(1), 45',
+          title: "Validation of Kepler's Multiple Planet Candidates. III. Light Curve Analysis",
+          doi: '10.1088/0004-637X/784/1/45',
+          bibcode: '2014ApJ...784...45R',
+          notes: 'Validated statistically through multi-planet multiplicity boost across four years of continuous Kepler photometry.',
+        },
       },
       {
         id: 'kepler-186c',
@@ -735,6 +938,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         accentColor: '#E59866',
         tidallyLocked: true,
         discoveryYear: '2014',
+        discovery: {
+          year: 2014,
+          yearLabel: '2014',
+          method: 'Transit Photometry',
+          facility: 'Kepler Space Telescope (0.95m Photometer)',
+          leadAuthors: 'Rowe et al. / Quintana et al.',
+          journal: 'Astrophysical Journal, 784(1), 45',
+          title: "Validation of Kepler's Multiple Planet Candidates. III. Light Curve Analysis",
+          doi: '10.1088/0004-637X/784/1/45',
+          bibcode: '2014ApJ...784...45R',
+          notes: 'Co-planar 7.27-day transiting super-Earth validated alongside b, d, and e via Kepler pixel-level centroid checks.',
+        },
       },
       {
         id: 'kepler-186d',
@@ -762,6 +977,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         atmosphereOpacity: 0.26,
         tidallyLocked: true,
         discoveryYear: '2014',
+        discovery: {
+          year: 2014,
+          yearLabel: '2014',
+          method: 'Transit Photometry',
+          facility: 'Kepler Space Telescope (0.95m Photometer)',
+          leadAuthors: 'Rowe et al. / Quintana et al.',
+          journal: 'Astrophysical Journal, 784(1), 45',
+          title: "Validation of Kepler's Multiple Planet Candidates. III. Light Curve Analysis",
+          doi: '10.1088/0004-637X/784/1/45',
+          bibcode: '2014ApJ...784...45R',
+          notes: 'Deepest transit signal in the compact inner Kepler-186 architecture, ruling out background eclipsing binaries.',
+        },
       },
       {
         id: 'kepler-186e',
@@ -789,6 +1016,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         atmosphereOpacity: 0.18,
         tidallyLocked: true,
         discoveryYear: '2014',
+        discovery: {
+          year: 2014,
+          yearLabel: '2014',
+          method: 'Transit Photometry',
+          facility: 'Kepler Space Telescope (0.95m Photometer)',
+          leadAuthors: 'Rowe et al. / Quintana et al.',
+          journal: 'Astrophysical Journal, 784(1), 45',
+          title: "Validation of Kepler's Multiple Planet Candidates. III. Light Curve Analysis",
+          doi: '10.1088/0004-637X/784/1/45',
+          bibcode: '2014ApJ...784...45R',
+          notes: 'Outermost planet of the compact inner quartet; dynamical stability analyses constrain a possible unseen planet in the e–f gap.',
+        },
       },
       {
         id: 'kepler-186f',
@@ -816,6 +1055,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         atmosphereOpacity: 0.35,
         hasClouds: true,
         discoveryYear: '2014',
+        discovery: {
+          year: 2014,
+          yearLabel: '2014',
+          method: 'Transit Photometry',
+          facility: 'Kepler Space Telescope / Keck II NIRC2 & Gemini North',
+          leadAuthors: 'Quintana et al.',
+          journal: 'Science, 344(6181), 277–280',
+          title: 'An Earth-Sized Planet in the Habitable Zone of a Cool Star',
+          doi: '10.1126/science.1249403',
+          bibcode: '2014Sci...344..277Q',
+          notes: 'First validated Earth-size exoplanet in another star’s habitable zone; adaptive optics at Keck II and Gemini ruled out false positives.',
+        },
       },
     ],
   },
@@ -898,6 +1149,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         accentColor: '#C0846C',
         tidallyLocked: true,
         discoveryYear: '2022',
+        discovery: {
+          year: 2022,
+          yearLabel: '2022',
+          method: 'Radial Velocity',
+          facility: 'ESO VLT ESPRESSO Echelle Spectrograph (Paranal)',
+          leadAuthors: 'Faria et al.',
+          journal: 'Astronomy & Astrophysics, 658, A115',
+          title: 'A candidate short-period sub-Earth orbiting Proxima Centauri',
+          doi: '10.1051/0004-6361/202142337',
+          bibcode: '2022A&A...658A.115F',
+          notes: 'Revealed by a minuscule 39 cm/s stellar radial-velocity reflex semi-amplitude—one of the highest-precision RV detections ever made.',
+        },
       },
       {
         id: 'proxima-b',
@@ -926,6 +1189,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
         hasClouds: true,
         tidallyLocked: true,
         discoveryYear: '2016',
+        discovery: {
+          year: 2016,
+          yearLabel: '2016',
+          method: 'Radial Velocity',
+          facility: 'ESO 3.6m HARPS (La Silla) & VLT UVES (Pale Red Dot)',
+          leadAuthors: 'Anglada-Escudé et al.',
+          journal: 'Nature, 536, 437–440',
+          title: 'A terrestrial planet candidate in a temperate orbit around Proxima Centauri',
+          doi: '10.1038/nature19106',
+          bibcode: '2016Natur.536..437A',
+          notes: 'Uncovered by a 1.38 m/s Doppler wobble across 16 years of archival HARPS/UVES spectra combined with the 2016 Pale Red Dot campaign.',
+        },
       },
       {
         id: 'proxima-c',
@@ -959,6 +1234,18 @@ export const STAR_SYSTEMS: StarSystemSpec[] = [
           opacity: 0.62,
         },
         discoveryYear: '2020',
+        discovery: {
+          year: 2020,
+          yearLabel: '2020',
+          method: 'Radial Velocity',
+          facility: 'ESO HARPS & VLT UVES (17-year RV baseline) + SPHERE/HST',
+          leadAuthors: 'Damasso et al.',
+          journal: 'Science Advances, 6(3), eaax7467',
+          title: 'A low-mass planet candidate orbiting Proxima Centauri at a distance of 1.5 AU',
+          doi: '10.1126/sciadv.aax7467',
+          bibcode: '2020SciA....6.7467D',
+          notes: 'Long-period 1.2 m/s RV drift candidate at 5.2-year orbital period, later probed with Hubble astrometry and VLT SPHERE coronagraphy.',
+        },
       },
     ],
   },

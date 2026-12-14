@@ -20,6 +20,18 @@ import {
   getAllCrossSystemPlanets,
   computeNormalizedBarScale,
 } from './comparison';
+import {
+  clampTrailFadeDurationSec,
+  clampTrailLengthDeg,
+  computeTrailAlpha,
+  computeTrailFadeExponent,
+  computeTrailSampleTimes,
+} from './trails';
+import {
+  filterAndSortDiscoveryLog,
+  formatAcademicCitation,
+  getDiscoveryLogEntries,
+} from './discoveryLog';
 
 test('solveKeplerEquation satisfies M = E - e*sin(E) across eccentricities', () => {
   const eccentricities = [0, 0.0167, 0.2056, 0.5, 0.78];
@@ -158,4 +170,73 @@ test('cross-system planet catalog and comparative bar scaling handle wide dynami
   assert.ok(log.ratios[1] > log.ratios[0] && log.ratios[0] > log.ratios[2]);
   assert.ok(log.ratios[2] >= 0.08);
 });
+
+test('orbital history trail sampling respects arc length, playback direction, and fade duration', () => {
+  // Forward playback: tail sits behind current simDays, head equals simDays
+  const forward = computeTrailSampleTimes(100, 360, 90, 1, 16);
+  assert.equal(forward.length, 17);
+  assert.ok(Math.abs(forward[0] - 10) < 1e-6, `Expected tail at t=10, got ${forward[0]}`);
+  assert.ok(Math.abs(forward[16] - 100) < 1e-6, `Expected head at t=100, got ${forward[16]}`);
+  assert.ok(forward[8] > forward[0] && forward[8] < forward[16]);
+
+  // Reverse playback flips trail wake to future-side of current motion
+  const reverse = computeTrailSampleTimes(100, 360, 90, -1, 16);
+  assert.ok(Math.abs(reverse[0] - 190) < 1e-6, `Expected reversed tail at t=190, got ${reverse[0]}`);
+  assert.ok(Math.abs(reverse[16] - 100) < 1e-6);
+
+  // Fade duration monotonicity: longer fade duration yields lower exponent and brighter midpoint
+  const shortExp = computeTrailFadeExponent(0.5);
+  const longExp = computeTrailFadeExponent(7.5);
+  assert.ok(shortExp > longExp, `Short fade exponent (${shortExp}) should exceed long (${longExp})`);
+  assert.ok(computeTrailAlpha(0.5, 7.5) > computeTrailAlpha(0.5, 0.5));
+  assert.equal(computeTrailAlpha(0, 2.5), 0);
+
+  // Clamping guards out-of-range inputs
+  assert.equal(clampTrailLengthDeg(5), 30);
+  assert.equal(clampTrailLengthDeg(999), 320);
+  assert.equal(clampTrailFadeDurationSec(0.01), 0.5);
+  assert.equal(clampTrailFadeDurationSec(50), 8.0);
+});
+
+test('discovery log filters by detection method, system, search query, and formats academic citations', () => {
+  const entries = getDiscoveryLogEntries();
+  assert.equal(entries.length, 23);
+
+  // Every planet has non-empty facility, method, authors, and journal
+  for (const e of entries) {
+    assert.ok(e.discovery.facility.length > 3);
+    assert.ok(e.discovery.leadAuthors.length > 3);
+    assert.ok(e.discovery.journal.length > 3);
+  }
+
+  // Filter by Radial Velocity -> Proxima b, c, d (3 worlds), newest first -> 2022 Proxima d first
+  const rvWorlds = filterAndSortDiscoveryLog(entries, {
+    method: 'Radial Velocity',
+    systemId: 'all',
+    searchQuery: '',
+    sortBy: 'year-desc',
+  });
+  assert.equal(rvWorlds.length, 3);
+  assert.equal(rvWorlds[0].planet.id, 'proxima-d');
+  assert.equal(rvWorlds[0].discovery.year, 2022);
+  assert.equal(rvWorlds[2].planet.id, 'proxima-b');
+
+  // Filter by telescope search query ("Spitzer")
+  const spitzerHits = filterAndSortDiscoveryLog(entries, {
+    method: 'all',
+    systemId: 'all',
+    searchQuery: 'Spitzer',
+    sortBy: 'year-asc',
+  });
+  assert.ok(spitzerHits.length >= 4);
+  assert.ok(spitzerHits.every((e) => e.systemId === 'trappist-1'));
+
+  // Formatted academic citation includes authors, year, title, journal, and DOI
+  const keplerF = entries.find((e) => e.planet.id === 'kepler-186f')!;
+  const citation = formatAcademicCitation(keplerF);
+  assert.ok(citation.includes('Quintana et al.'));
+  assert.ok(citation.includes('2014'));
+  assert.ok(citation.includes('10.1126/science.1249403'));
+});
+
 
