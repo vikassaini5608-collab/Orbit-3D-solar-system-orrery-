@@ -1,0 +1,99 @@
+name: Android Debug Build & Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag name (defaults to debug-latest)'
+        required: false
+        default: 'debug-latest'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-debug:
+    name: Build & Release Android Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: TypeScript type-check
+        run: npm run lint
+
+      - name: Run orbital physics & catalog unit tests
+        run: npx tsx --test src/physics/kepler.test.ts
+
+      - name: Build production web bundle
+        run: npm run build
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Generate and sync Capacitor Android project
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Build Android Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Helios-Orrery-debug.apk
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Helios-Orrery-debug-apk
+          path: Helios-Orrery-debug.apk
+          retention-days: 14
+
+      - name: Publish or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'debug-latest' }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          NOTES="Automated Android debug build from commit \`${SHORT_SHA}\`.\n\nInstall \`Helios-Orrery-debug.apk\` directly on an Android device (enable *Install unknown apps* when prompted)."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "Helios-Orrery-debug.apk" --clobber
+            gh release edit "$RELEASE_TAG" \
+              --title "Helios Orrery Debug APK (${RELEASE_TAG})" \
+              --notes "$(printf '%b' "$NOTES")"
+          else
+            gh release create "$RELEASE_TAG" "Helios-Orrery-debug.apk" \
+              --title "Helios Orrery Debug APK (${RELEASE_TAG})" \
+              --prerelease \
+              --notes "$(printf '%b' "$NOTES")"
+          fi
